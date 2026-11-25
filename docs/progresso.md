@@ -1,6 +1,6 @@
 # Progresso
 
-Última atualização: 2026-11-05 (etapa 2 concluída, 29 testes)
+Última atualização: 2026-11-25 (etapa 3 concluída, 51 testes)
 
 ## Etapa 1: Fundação
 
@@ -48,6 +48,59 @@ Java puro, sem Spring, com testes unitários.
 - [x] `mvn test`: BUILD SUCCESS, **29 testes passando** (2 API + 5 `Ativo` +
       10 `Dinheiro` + 12 `Posicao`).
 
+
+## Etapa 3: Persistência e API de posições (concluída)
+
+### Pronto
+
+- [x] Migração `V2__criar_tabela_posicao.sql` validada no Postgres (Flyway na
+      versão 2).
+- [x] Porta `PosicaoRepositorio` no domínio (`domain/PosicaoRepositorio.java`).
+- [x] Entidades `AtivoEntidade` e `PosicaoEntidade` e repositórios
+      `AtivoJpaRepository` e `PosicaoJpaRepository` em `infra/persistencia`.
+- [x] Adaptador `PosicaoRepositorioJpa` (implementa `PosicaoRepositorio`) com
+      5 testes (`PosicaoRepositorioJpaTest`, usando Mockito).
+- [x] Catálogo de ativos no domínio (`Ativo.doCatalogo`), com 7 testes em `AtivoTest`.
+- [x] Caso de uso `RegistrarPosicao` com 3 testes.
+- [x] Caso de uso `ConsultarCarteira` (custo, valor atual, lucro e variação; ativo
+      sem preço fica fora do valor de mercado do total) com 5 testes.
+- [x] API REST em `PosicaoController`, com 5 testes:
+  - `POST /api/posicoes` registra uma posição (símbolo, quantidade, preço médio).
+  - `GET /api/posicoes` consulta a carteira; o preço atual vai na URL
+    (ex.: `?BTC=350000&ETH=18000`).
+  - Erros 400 com mensagens claras (`TratadorDeErros`).
+- [x] Teste de integração com PostgreSQL real (Testcontainers), com 2 testes
+      (`PosicaoApiIntegracaoTest`): sobe a aplicação inteira, faz um `POST` e um
+      `GET` reais pelo HTTP e confere o erro 400 de ativo fora do catálogo.
+- [x] `mvn test`: BUILD SUCCESS, **51 testes passando** (2 integração + 2 `Status`
+      + 5 `PosicaoController` + 5 `ConsultarCarteira` + 3 `RegistrarPosicao`
+      + 7 `Ativo` + 10 `Dinheiro` + 12 `Posicao` + 5 adaptador).
+
+### Decisões tomadas
+
+- [x] Preço atual: **informado na consulta** (parâmetros na URL do `GET`). A
+      CoinGecko entra na etapa 4.
+- [x] Teste com banco real: **automático, com Testcontainers**, no lugar do teste
+      manual com `docker compose`. Ele roda junto com o `mvn test`.
+
+### Atenção
+
+- O `mvn test` agora **precisa do Docker Desktop aberto** (o Testcontainers sobe um
+  PostgreSQL 17 temporário para o teste de integração).
+
+## Cronograma (roadmap do README)
+
+| Etapa | Situação |
+|---|---|
+| 1. Fundação | concluída |
+| 2. Domínio | concluída |
+| 3. Persistência e API de posições | concluída |
+| 4. Preços reais (CoinGecko) | não iniciada |
+| 5. Histórico de cotações | não iniciada |
+| 6. Análise com IA | não iniciada |
+| 7. Registro de decisões e fundamentos | não iniciada |
+| 8. Tela, Swagger, demo, Codespaces | não iniciada |
+
 ## Próximo passo
 
-Etapa 3: persistência no PostgreSQL com Flyway e API REST de posições.
+Começar a etapa 4: preços reais da CoinGecko, com cache e tratamento de limite.
