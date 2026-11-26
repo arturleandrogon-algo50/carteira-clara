@@ -11,8 +11,7 @@ mudou e quais caminhos existem. **A decisão é sempre do usuário.**
 
 ## Status
 
-Em construção. Domínio pronto (etapa 2 de 8).
-
+Em construção. Persistência e API prontas (etapa 3 de 8).
 ## Como rodar
 
 Só precisa de Docker:
@@ -65,7 +64,7 @@ Planejado: Spring AI, Testcontainers, WireMock, Resilience4j, OpenAPI.
 
 - [x] 1. Fundação: projeto, Postgres no Docker, CI
 - [x] 2. Domínio: ativo, posição, lucro e prejuízo, com testes
-- [ ] 3. Persistência e API de posições
+- [x] 3. Persistência e API de posições
 - [ ] 4. Preços reais (CoinGecko) com cache e tratamento de limite
 - [ ] 5. Histórico de cotações agendado
 - [ ] 6. Análise da carteira com IA (saída estruturada, perfil mock)
