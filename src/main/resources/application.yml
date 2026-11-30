@@ -13,6 +13,13 @@ spring:
   flyway:
     enabled: true
 
+# Cotações da CoinGecko (etapa 4). A chave vem da variável de ambiente
+# COINGECKO_API_KEY e nunca fica escrita aqui. Sem chave, a CoinGecko ainda
+# responde (com limite menor), então a aplicação e os testes sobem mesmo assim.
+coingecko:
+  url-base: ${COINGECKO_URL:https://api.coingecko.com/api/v3}
+  chave: ${COINGECKO_API_KEY:}
+
 management:
   endpoints:
     web:
