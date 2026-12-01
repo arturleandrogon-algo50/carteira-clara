@@ -19,6 +19,7 @@ spring:
 coingecko:
   url-base: ${COINGECKO_URL:https://api.coingecko.com/api/v3}
   chave: ${COINGECKO_API_KEY:}
+  cache-segundos: ${COINGECKO_CACHE_SEGUNDOS:60}
 
 management:
   endpoints:
