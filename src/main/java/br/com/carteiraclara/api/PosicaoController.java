@@ -1,15 +1,10 @@
 package br.com.carteiraclara.api;
 
-import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,23 +36,9 @@ public class PosicaoController {
         return PosicaoResponse.de(posicao);
     }
 
-    /** GET /api/posicoes?BTC=350000&ETH=18000 — resumo da carteira com os preços informados. */
+    /** GET /api/posicoes — resumo da carteira com os preços atuais da CoinGecko. */
     @GetMapping
-    public ResumoCarteiraResponse consultar(@RequestParam Map<String, String> precos) {
-        var resumo = consultarCarteira.executar(converter(precos));
-        return ResumoCarteiraResponse.de(resumo);
-    }
-
-    /** Os parâmetros da URL chegam como texto; aqui viram número. */
-    private static Map<String, BigDecimal> converter(Map<String, String> precos) {
-        var convertidos = new HashMap<String, BigDecimal>();
-        precos.forEach((simbolo, texto) -> {
-            try {
-                convertidos.put(simbolo, new BigDecimal(texto.trim()));
-            } catch (NumberFormatException erro) {
-                throw new IllegalArgumentException("Preço inválido para " + simbolo + ": " + texto);
-            }
-        });
-        return convertidos;
+    public ResumoCarteiraResponse consultar() {
+        return ResumoCarteiraResponse.de(consultarCarteira.executar());
     }
 }

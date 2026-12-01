@@ -1,22 +1,25 @@
 package br.com.carteiraclara.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.carteiraclara.domain.Ativo;
 import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
 import br.com.carteiraclara.domain.PosicaoRepositorio;
+import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** Testa a consulta da carteira com um dublê da porta (sem banco). */
+/** Testa a consulta da carteira com dublês das duas portas (sem banco e sem internet). */
 @ExtendWith(MockitoExtension.class)
 class ConsultarCarteiraTest {
 
@@ -28,20 +31,24 @@ class ConsultarCarteiraTest {
     @Mock
     private PosicaoRepositorio posicoes;
 
+    @Mock
+    private ProvedorDeCotacoes cotacoes;
+
     private ConsultarCarteira consultar;
 
     @BeforeEach
     void preparar() {
-        consultar = new ConsultarCarteira(posicoes);
+        consultar = new ConsultarCarteira(posicoes, cotacoes);
     }
 
     @Test
     void calculaTudoQuandoTodosOsPrecosVieram() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
-
-        var resumo = consultar.executar(Map.of(
+        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of(
                 "BTC", new BigDecimal("350000"),
                 "ETH", new BigDecimal("18000")));
+
+        var resumo = consultar.executar();
 
         assertThat(resumo.itens()).hasSize(2);
         assertThat(resumo.itens().get(0).mercado()).contains(mercado("175000", "25000", "16.67"));
@@ -54,8 +61,10 @@ class ConsultarCarteiraTest {
     @Test
     void ativoSemPrecoFicaSemValoresDeMercadoEForaDoTotal() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
+        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM)))
+                .thenReturn(Map.of("BTC", new BigDecimal("350000")));
 
-        var resumo = consultar.executar(Map.of("BTC", new BigDecimal("350000")));
+        var resumo = consultar.executar();
 
         var itemEth = resumo.itens().get(1);
         assertThat(itemEth.custo()).isEqualTo(Dinheiro.de("30000"));
@@ -67,10 +76,12 @@ class ConsultarCarteiraTest {
     }
 
     @Test
-    void semNenhumPrecoOTotalFicaSemMercado() {
+    void seACoinGeckoFalharNinguemTemPrecoEOTotalFicaSemMercado() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
+        // o provedor devolve vazio quando a CoinGecko está fora do ar ou no limite
+        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of());
 
-        var resumo = consultar.executar(Map.of());
+        var resumo = consultar.executar();
 
         assertThat(resumo.custoTotal()).isEqualTo(Dinheiro.de("180000"));
         assertThat(resumo.mercado()).isEmpty();
@@ -78,25 +89,28 @@ class ConsultarCarteiraTest {
     }
 
     @Test
-    void aceitaSimboloEmMinusculasEComEspacosNosPrecos() {
+    void pedePrecoSoDosAtivosQueEstaoNaCarteira() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC));
+        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN)))
+                .thenReturn(Map.of("BTC", new BigDecimal("350000")));
 
-        var resumo = consultar.executar(Map.of(" btc ", new BigDecimal("350000")));
+        var resumo = consultar.executar();
 
         assertThat(resumo.ativosSemPreco()).isEmpty();
         assertThat(resumo.mercado()).contains(mercado("175000", "25000", "16.67"));
     }
 
     @Test
-    void carteiraVaziaDevolveTudoZeradoESemMercado() {
+    void carteiraVaziaNemChamaACoinGecko() {
         when(posicoes.listarTodas()).thenReturn(List.of());
 
-        var resumo = consultar.executar(Map.of());
+        var resumo = consultar.executar();
 
         assertThat(resumo.itens()).isEmpty();
         assertThat(resumo.custoTotal()).isEqualTo(Dinheiro.zero());
         assertThat(resumo.mercado()).isEmpty();
         assertThat(resumo.ativosSemPreco()).isEmpty();
+        verifyNoInteractions(cotacoes);
     }
 
     private static ValorDeMercado mercado(String valorAtual, String lucro, String variacao) {

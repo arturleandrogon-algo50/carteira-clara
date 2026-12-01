@@ -1,10 +1,6 @@
 package br.com.carteiraclara.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import br.com.carteiraclara.application.ConsultarCarteira;
@@ -17,7 +13,6 @@ import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +55,7 @@ class PosicaoControllerTest {
     }
 
     @Test
-    void consultarConverteOsPrecosDaUrlEMontaOResumo() {
+    void consultarMontaOResumoComOsPrecosDaCoinGecko() {
         var mercadoBtc = new ValorDeMercado(Dinheiro.de("175000"), Dinheiro.de("25000"), new BigDecimal("16.67"));
         var resumo = new ResumoCarteira(
                 List.of(new ItemCarteira(BTC, Dinheiro.de("150000"), Optional.of(mercadoBtc)),
@@ -68,9 +63,9 @@ class PosicaoControllerTest {
                 Dinheiro.de("180000"),
                 Optional.of(mercadoBtc),
                 List.of("ETH"));
-        when(consultarCarteira.executar(Map.of("BTC", new BigDecimal("350000")))).thenReturn(resumo);
+        when(consultarCarteira.executar()).thenReturn(resumo);
 
-        var resposta = controller.consultar(Map.of("BTC", "350000"));
+        var resposta = controller.consultar();
 
         var itemBtc = resposta.itens().get(0);
         assertThat(itemBtc.valorAtual()).isEqualByComparingTo("175000");
@@ -92,9 +87,9 @@ class PosicaoControllerTest {
                 Dinheiro.de("150000"),
                 Optional.empty(),
                 List.of("BTC"));
-        when(consultarCarteira.executar(Map.of())).thenReturn(resumo);
+        when(consultarCarteira.executar()).thenReturn(resumo);
 
-        var resposta = controller.consultar(Map.of());
+        var resposta = controller.consultar();
 
         assertThat(resposta.custoTotal()).isEqualByComparingTo("150000");
         assertThat(resposta.valorAtual()).isNull();
@@ -102,14 +97,6 @@ class PosicaoControllerTest {
         assertThat(resposta.variacaoPercentual()).isNull();
         assertThat(resposta.ativosSemPreco()).containsExactly("BTC");
         assertThat(resposta.aviso()).contains("Não é recomendação de investimento");
-    }
-
-    @Test
-    void precoQueNaoENumeroDaErroClaroSemChamarOCasoDeUso() {
-        assertThatThrownBy(() -> controller.consultar(Map.of("BTC", "abc")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("BTC");
-        verify(consultarCarteira, never()).executar(any());
     }
 
     @Test
