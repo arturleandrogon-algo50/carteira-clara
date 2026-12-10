@@ -21,6 +21,9 @@ import br.com.carteiraclara.domain.ProvedorDeCotacoes;
  * <p>Se a CoinGecko falhar (fora do ar, limite de chamadas, resposta
  * estranha), registra um aviso no log e devolve um mapa vazio: a carteira
  * continua funcionando, só que sem os valores de mercado.
+ *
+ * <p>Preço zero ou negativo é descartado (com aviso no log): o ativo fica
+ * "sem preço", em vez de derrubar a consulta da carteira inteira.
  */
 public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
 
@@ -80,9 +83,14 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
         resposta.forEach((id, moedas) -> {
             var simbolo = simboloPorId.get(id);
             var preco = moedas == null ? null : moedas.get("brl");
-            if (simbolo != null && preco != null) {
-                precos.put(simbolo, preco);
+            if (simbolo == null || preco == null) {
+                return;
             }
+            if (preco.signum() <= 0) {
+                log.warn("Preço inválido da CoinGecko para {}: {} (ignorado)", simbolo, preco);
+                return;
+            }
+            precos.put(simbolo, preco);
         });
         return precos;
     }

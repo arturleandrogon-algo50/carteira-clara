@@ -1,18 +1,17 @@
 package br.com.carteiraclara.infra.cotacoes;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
-
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import org.springframework.web.client.RestClient;
 
 import br.com.carteiraclara.domain.Ativo;
@@ -56,6 +55,32 @@ class CoinGeckoProvedorDeCotacoesTest {
         var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
         assertThat(precos).containsOnlyKeys("BTC");
+        coingecko.verify();
+    }
+
+    @Test
+    void precoNegativoFicaDeForaSemDerrubarOsOutros() {
+        coingecko.expect(requestTo(URL_PRECOS))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":-350000},\"ethereum\":{\"brl\":18000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(precos).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+
+    @Test
+    void precoZeroFicaDeFora() {
+        coingecko.expect(requestTo(URL_PRECOS))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":0},\"ethereum\":{\"brl\":18000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(precos).containsOnlyKeys("ETH");
         coingecko.verify();
     }
 
