@@ -23,7 +23,8 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/carteiraclara
       DB_USER: carteira
-      DB_PASSWORD: carteira
+      DB_PASSWORD: carteira 
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
     ports:
       - "8080:8080"
 
