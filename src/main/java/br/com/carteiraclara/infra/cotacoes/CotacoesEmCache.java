@@ -53,16 +53,23 @@ class CotacoesEmCache implements ProvedorDeCotacoes {
             }
         }
 
-        // 2) só o que falta vai para a fonte, e a resposta fica guardada
+        // 2) só o que falta vai para a fonte. Se, enquanto a gente esperava,
+        //    outra consulta guardou um preço mais novo, o mais novo vence (C-05).
         if (!faltando.isEmpty()) {
             fonte.precosEmReais(faltando).forEach((simbolo, preco) -> {
-                guardados.put(simbolo, new PrecoGuardado(preco, agora));
-                precos.put(simbolo, preco);
+                var vencedor = guardados.merge(simbolo, new PrecoGuardado(preco, agora),
+                        CotacoesEmCache::maisNovo);
+                precos.put(simbolo, vencedor.preco());
             });
         }
         return precos;
     }
 
+    /** Entre o preço já guardado e o que está chegando, fica o buscado por último. */
+    private static PrecoGuardado maisNovo(PrecoGuardado guardado, PrecoGuardado chegando) {
+        return chegando.buscadoEm().isBefore(guardado.buscadoEm()) ? guardado : chegando;
+    }
+    
     private boolean aindaVale(PrecoGuardado guardado, Instant agora) {
         return agora.isBefore(guardado.buscadoEm().plus(validade));
     }

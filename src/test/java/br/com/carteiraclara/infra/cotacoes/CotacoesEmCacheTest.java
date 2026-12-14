@@ -1,13 +1,5 @@
 package br.com.carteiraclara.infra.cotacoes;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import br.com.carteiraclara.domain.Ativo;
-import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -16,11 +8,20 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import br.com.carteiraclara.domain.Ativo;
+import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 
 /** Testa o cache com uma fonte dublê e um relógio que a gente adianta à mão. */
 @ExtendWith(MockitoExtension.class)
@@ -116,8 +117,30 @@ class CotacoesEmCacheTest {
         var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
 
         assertThat(precos).isEmpty(); // fica "sem preço", não mostra preço velho
-    }
+    } 
 
+    @Test
+    void respostaAntigaNaoSobrescreveANova() {
+        // C-05: duas consultas ao mesmo tempo.
+        // A consulta A pede o preço e a CoinGecko demora. Enquanto isso,
+        // a consulta B pede de novo, recebe um preço mais novo e guarda.
+        // Só depois chega a resposta atrasada da A, com o preço antigo.
+        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN)))
+                .thenAnswer(chamadaDaA -> {
+                    relogio.avancar(Duration.ofSeconds(1));
+                    cache.precosEmReais(Set.of(Ativo.BITCOIN)); // consulta B, no meio da A
+                    return BTC_350_MIL;                          // resposta atrasada da A
+                })
+                .thenReturn(Map.of("BTC", new BigDecimal("360000"))); // resposta da B
+
+        var respostaDaA = cache.precosEmReais(Set.of(Ativo.BITCOIN)); // consulta A
+        relogio.avancar(Duration.ofSeconds(1));
+        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
+
+        assertThat(precos).isEqualTo(Map.of("BTC", new BigDecimal("360000")));
+        assertThat(respostaDaA).isEqualTo(Map.of("BTC", new BigDecimal("360000"))); // a A também devolve o novo 
+    }
+    
     /** Relógio de mentira: começa num instante fixo e só anda quando o teste manda. */
     private static final class RelogioDeTeste extends Clock {
 
