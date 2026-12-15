@@ -87,6 +87,15 @@ class PosicaoTest {
     }
 
     @Test
+    void recusaPrecoAtualNegativoMesmoComCustoZero() {
+        var ganhada = Posicao.de(Ativo.ETHEREUM, "1", "0");
+
+        assertThatThrownBy(() -> ganhada.variacaoPercentual(new BigDecimal("-1")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("preço atual");
+    }
+
+    @Test
     void recusaAtivoNulo() {
         assertThatThrownBy(() -> new Posicao(null, BigDecimal.ONE, BigDecimal.ONE))
                 .isInstanceOf(NullPointerException.class)

@@ -52,6 +52,7 @@ public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio)
 
     /** Variação em %, com 2 casas. Se o custo for zero, devolve 0,00. */
     public BigDecimal variacaoPercentual(BigDecimal precoAtual) {
+        validarPreco(precoAtual);
         var custo = custoTotal().valor();
         if (custo.signum() == 0) {
             return BigDecimal.ZERO.setScale(2);
