@@ -11,7 +11,9 @@ mudou e quais caminhos existem. **A decisão é sempre do usuário.**
 
 ## Status
 
-Em construção. Persistência e API prontas (etapa 3 de 8).
+Em construção. Etapas 1 a 4 de 8 prontas: a API já mostra a carteira com preços
+reais da CoinGecko. Em andamento: histórico de cotações (etapa 5).
+
 ## Como rodar
 
 Só precisa de Docker:
@@ -22,11 +24,13 @@ docker compose up --build
 
 Depois acesse:
 
+- <http://localhost:8080/api/posicoes> (resumo da carteira, com preços reais)
 - <http://localhost:8080/api/status>
 - <http://localhost:8080/actuator/health>
 
-O projeto roda **sem nenhuma chave de API**. Provedores externos (preços e IA)
-terão um modo `mock` para quem quiser testar sem configurar nada.
+O projeto roda **sem nenhuma chave de API**: a CoinGecko responde sem chave, só
+que com limite menor. Para usar preços fictícios, defina a variável de ambiente
+`COTACOES_FONTE=mock` antes do `mvn spring-boot:run` (seção abaixo).
 
 ### Rodando sem Docker para a aplicação
 
@@ -57,15 +61,15 @@ Decisões registradas em [`docs/adr`](docs/adr).
 
 ## Stack
 
-Java 21, Spring Boot, PostgreSQL, Flyway, Docker, GitHub Actions.
-Planejado: Spring AI, Testcontainers, WireMock, Resilience4j, OpenAPI.
+Java 21, Spring Boot, PostgreSQL, Flyway, Docker, JUnit, Testcontainers,
+GitHub Actions. Planejado: Spring AI, WireMock, Resilience4j, OpenAPI.
 
 ## Roadmap
 
 - [x] 1. Fundação: projeto, Postgres no Docker, CI
 - [x] 2. Domínio: ativo, posição, lucro e prejuízo, com testes
 - [x] 3. Persistência e API de posições
-- [ ] 4. Preços reais (CoinGecko) com cache e tratamento de limite
+- [x] 4. Preços reais (CoinGecko) com cache e tratamento de limite
 - [ ] 5. Histórico de cotações agendado
 - [ ] 6. Análise da carteira com IA (saída estruturada, perfil mock)
 - [ ] 7. Registro de decisões e ficha de fundamentos por ativo
