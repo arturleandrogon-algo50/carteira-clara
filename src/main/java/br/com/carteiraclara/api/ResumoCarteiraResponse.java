@@ -12,7 +12,9 @@ import br.com.carteiraclara.application.ValorDeMercado;
  * O JSON que sai do GET /api/posicoes.
  * Aqui o Optional do sistema vira null, que é o costume em JSON:
  * sem preço, valorAtual, lucroOuPrejuizo e variacaoPercentual vêm null.
+ * Com custo zero (moeda ganhada), só a variacaoPercentual vem null.
  */
+
 public record ResumoCarteiraResponse(
         List<ItemResponse> itens,
         BigDecimal custoTotal,
@@ -69,6 +71,6 @@ public record ResumoCarteiraResponse(
     }
 
     private static BigDecimal variacaoDe(Optional<ValorDeMercado> mercado) {
-        return mercado.map(ValorDeMercado::variacaoPercentual).orElse(null);
+        return mercado.flatMap(ValorDeMercado::variacaoPercentual).orElse(null);
     }
 }

@@ -2,6 +2,7 @@ package br.com.carteiraclara.application;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import java.util.Optional;
 
 import br.com.carteiraclara.domain.Dinheiro;
 
@@ -10,7 +11,7 @@ import br.com.carteiraclara.domain.Dinheiro;
  * o lucro (ou prejuízo) e a variação em %.
  * Só existe quando temos o preço — por isso vem sempre dentro de um Optional.
  */
-public record ValorDeMercado(Dinheiro valorAtual, Dinheiro lucroOuPrejuizo, BigDecimal variacaoPercentual) {
+public record ValorDeMercado(Dinheiro valorAtual, Dinheiro lucroOuPrejuizo, Optional<BigDecimal> variacaoPercentual) {
 
     public ValorDeMercado {
         Objects.requireNonNull(valorAtual, "O valor atual não pode ser nulo");

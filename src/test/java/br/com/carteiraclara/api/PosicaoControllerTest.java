@@ -1,7 +1,16 @@
 package br.com.carteiraclara.api;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.carteiraclara.application.ConsultarCarteira;
 import br.com.carteiraclara.application.ItemCarteira;
@@ -11,14 +20,6 @@ import br.com.carteiraclara.application.ValorDeMercado;
 import br.com.carteiraclara.domain.Ativo;
 import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 /** Testa o controller chamando os métodos direto, com dublês dos casos de uso (sem servidor). */
 @ExtendWith(MockitoExtension.class)
@@ -56,7 +57,7 @@ class PosicaoControllerTest {
 
     @Test
     void consultarMontaOResumoComOsPrecosDaCoinGecko() {
-        var mercadoBtc = new ValorDeMercado(Dinheiro.de("175000"), Dinheiro.de("25000"), new BigDecimal("16.67"));
+          var mercadoBtc = new ValorDeMercado(Dinheiro.de("175000"), Dinheiro.de("25000"), Optional.of(new BigDecimal("16.67")));
         var resumo = new ResumoCarteira(
                 List.of(new ItemCarteira(BTC, Dinheiro.de("150000"), Optional.of(mercadoBtc)),
                         new ItemCarteira(ETH, Dinheiro.de("30000"), Optional.empty())),

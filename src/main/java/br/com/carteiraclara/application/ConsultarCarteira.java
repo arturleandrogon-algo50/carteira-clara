@@ -86,12 +86,12 @@ public class ConsultarCarteira {
         return cotacoes.precosEmReais(ativos);
     }
 
-    /** Mesma regra da Posicao: variação com 2 casas e 0,00 se o custo for zero. */
+    /** Mesma regra da Posicao: variação com 2 casas, vazia se o custo for zero. */
     private static ValorDeMercado totalDeMercado(Dinheiro custo, Dinheiro valorAtual) {
         var lucro = valorAtual.subtrair(custo);
-        var variacao = custo.valor().signum() == 0
-                ? BigDecimal.ZERO.setScale(2)
-                : lucro.valor().multiply(CEM).divide(custo.valor(), 2, RoundingMode.HALF_EVEN);
+        Optional<BigDecimal> variacao = custo.valor().signum() == 0
+                ? Optional.empty()
+                : Optional.of(lucro.valor().multiply(CEM).divide(custo.valor(), 2, RoundingMode.HALF_EVEN));
         return new ValorDeMercado(valorAtual, lucro, variacao);
     }
 }

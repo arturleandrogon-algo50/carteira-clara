@@ -3,6 +3,7 @@ package br.com.carteiraclara.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Quanto a pessoa tem de um ativo e por quanto pagou (preço médio, em reais).
@@ -50,16 +51,16 @@ public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio)
         return valorAtual(precoAtual).subtrair(custoTotal());
     }
 
-    /** Variação em %, com 2 casas. Se o custo for zero, devolve 0,00. */
-    public BigDecimal variacaoPercentual(BigDecimal precoAtual) {
+      /** Variação em %, com 2 casas. Vazia se o custo for zero: não existe % sobre zero. */
+    public Optional<BigDecimal> variacaoPercentual(BigDecimal precoAtual) {
         validarPreco(precoAtual);
         var custo = custoTotal().valor();
         if (custo.signum() == 0) {
-            return BigDecimal.ZERO.setScale(2);
+            return Optional.empty();
         }
-        return lucroOuPrejuizo(precoAtual).valor()
+        return Optional.of(lucroOuPrejuizo(precoAtual).valor()
                 .multiply(CEM)
-                .divide(custo, 2, RoundingMode.HALF_EVEN);
+                .divide(custo, 2, RoundingMode.HALF_EVEN));
     }
 
     private static void validarPreco(BigDecimal precoAtual) {

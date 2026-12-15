@@ -38,9 +38,9 @@ class PosicaoTest {
 
     @Test
     void calculaVariacaoPercentual() {
-        assertThat(meioEth.variacaoPercentual(new BigDecimal("12000"))).hasToString("20.00");
-        assertThat(meioEth.variacaoPercentual(new BigDecimal("8000"))).hasToString("-20.00");
-        assertThat(meioEth.variacaoPercentual(new BigDecimal("10000"))).hasToString("0.00");
+                assertThat(meioEth.variacaoPercentual(new BigDecimal("12000"))).contains(new BigDecimal("20.00"));
+        assertThat(meioEth.variacaoPercentual(new BigDecimal("8000"))).contains(new BigDecimal("-20.00"));
+        assertThat(meioEth.variacaoPercentual(new BigDecimal("10000"))).contains(new BigDecimal("0.00"));
     }
 
     @Test
@@ -57,14 +57,22 @@ class PosicaoTest {
 
         assertThat(vazia.custoTotal()).isEqualTo(Dinheiro.zero());
         assertThat(vazia.lucroOuPrejuizo(new BigDecimal("12000"))).isEqualTo(Dinheiro.zero());
-        assertThat(vazia.variacaoPercentual(new BigDecimal("12000"))).hasToString("0.00");
+        assertThat(vazia.variacaoPercentual(new BigDecimal("12000"))).isEmpty();
+    }
+
+    @Test
+    void moedaGanhadaTemLucroMasNaoTemVariacao() {
+        var ganhada = Posicao.de(Ativo.ETHEREUM, "1", "0");
+
+        assertThat(ganhada.lucroOuPrejuizo(new BigDecimal("12000"))).isEqualTo(Dinheiro.de("12000.00"));
+        assertThat(ganhada.variacaoPercentual(new BigDecimal("12000"))).isEmpty();
     }
 
     @Test
     void precoAtualZeroDaPrejuizoTotal() {
-        assertThat(meioEth.variacaoPercentual(BigDecimal.ZERO)).hasToString("-100.00");
+        assertThat(meioEth.variacaoPercentual(BigDecimal.ZERO)).contains(new BigDecimal("-100.00"));
     }
-
+    
     @Test
     void recusaQuantidadeNegativa() {
         assertThatThrownBy(() -> Posicao.de(Ativo.ETHEREUM, "-1", "10000"))

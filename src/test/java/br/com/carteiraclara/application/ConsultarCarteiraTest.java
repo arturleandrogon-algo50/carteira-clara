@@ -1,23 +1,25 @@
 package br.com.carteiraclara.application;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.carteiraclara.domain.Ativo;
 import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
 import br.com.carteiraclara.domain.PosicaoRepositorio;
 import br.com.carteiraclara.domain.ProvedorDeCotacoes;
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 /** Testa a consulta da carteira com dublês das duas portas (sem banco e sem internet). */
 @ExtendWith(MockitoExtension.class)
@@ -113,7 +115,20 @@ class ConsultarCarteiraTest {
         verifyNoInteractions(cotacoes);
     }
 
+    @Test
+    void carteiraSoComMoedaGanhadaTemLucroMasNaoTemVariacao() {
+        var ganhada = Posicao.de(Ativo.ETHEREUM, "1", "0");
+        when(posicoes.listarTodas()).thenReturn(List.of(ganhada));
+        when(cotacoes.precosEmReais(Set.of(Ativo.ETHEREUM)))
+                .thenReturn(Map.of("ETH", new BigDecimal("12000")));
+
+        var total = consultar.executar().mercado().orElseThrow();
+
+        assertThat(total.lucroOuPrejuizo()).isEqualTo(Dinheiro.de("12000"));
+        assertThat(total.variacaoPercentual()).isEmpty();
+    }
+
     private static ValorDeMercado mercado(String valorAtual, String lucro, String variacao) {
-        return new ValorDeMercado(Dinheiro.de(valorAtual), Dinheiro.de(lucro), new BigDecimal(variacao));
+        return new ValorDeMercado(Dinheiro.de(valorAtual), Dinheiro.de(lucro), Optional.of(new BigDecimal(variacao)));
     }
 }
