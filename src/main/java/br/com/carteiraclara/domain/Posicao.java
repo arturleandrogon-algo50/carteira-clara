@@ -11,11 +11,17 @@ import java.util.Optional;
  * <p>Quantidade e preço unitário ficam em {@link BigDecimal} com até 8 casas
  * decimais (criptomoedas são fracionadas, como 0,00012345 BTC). Só os valores
  * totais viram {@link Dinheiro}, com 2 casas. Java puro, sem Spring.
+ *
+ * <p>Valores que o banco não consegue guardar são recusados aqui, com mensagem
+ * clara, em vez de serem arredondados em silêncio ou quebrarem no banco (C-04).
  */
 public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio) {
 
     private static final int CASAS_CRIPTO = 8;
     private static final BigDecimal CEM = new BigDecimal("100");
+
+    /** A coluna NUMERIC(28,8) do banco guarda no máximo 20 dígitos antes da vírgula. */
+    private static final BigDecimal LIMITE_DO_BANCO = new BigDecimal("1E20");
 
     public Posicao {
         Objects.requireNonNull(ativo, "O ativo não pode ser nulo");
@@ -27,6 +33,8 @@ public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio)
         if (precoMedio.signum() < 0) {
             throw new IllegalArgumentException("O preço médio não pode ser negativo");
         }
+        validarTamanho(quantidade, "A quantidade");
+        validarTamanho(precoMedio, "O preço médio");
         quantidade = quantidade.setScale(CASAS_CRIPTO, RoundingMode.HALF_EVEN);
         precoMedio = precoMedio.setScale(CASAS_CRIPTO, RoundingMode.HALF_EVEN);
     }
@@ -51,7 +59,7 @@ public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio)
         return valorAtual(precoAtual).subtrair(custoTotal());
     }
 
-      /** Variação em %, com 2 casas. Vazia se o custo for zero: não existe % sobre zero. */
+    /** Variação em %, com 2 casas. Vazia se o custo for zero: não existe % sobre zero. */
     public Optional<BigDecimal> variacaoPercentual(BigDecimal precoAtual) {
         validarPreco(precoAtual);
         var custo = custoTotal().valor();
@@ -61,6 +69,16 @@ public record Posicao(Ativo ativo, BigDecimal quantidade, BigDecimal precoMedio)
         return Optional.of(lucroOuPrejuizo(precoAtual).valor()
                 .multiply(CEM)
                 .divide(custo, 2, RoundingMode.HALF_EVEN));
+    }
+
+    /** Recusa mais de 8 casas decimais e números maiores do que o banco guarda. */
+    private static void validarTamanho(BigDecimal valor, String nome) {
+        if (valor.stripTrailingZeros().scale() > CASAS_CRIPTO) {
+            throw new IllegalArgumentException(nome + " pode ter no máximo 8 casas decimais");
+        }
+        if (valor.compareTo(LIMITE_DO_BANCO) >= 0) {
+            throw new IllegalArgumentException(nome + " passa do limite de 20 dígitos antes da vírgula");
+        }
     }
 
     private static void validarPreco(BigDecimal precoAtual) {

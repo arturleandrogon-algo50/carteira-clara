@@ -109,4 +109,40 @@ class PosicaoTest {
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("ativo");
     }
+
+    @Test
+    void recusaQuantidadeComMaisDe8Casas() {
+        assertThatThrownBy(() -> Posicao.de(Ativo.BITCOIN, "0.000000001", "500000"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("casas decimais");
+    }
+
+    @Test
+    void recusaPrecoMedioComMaisDe8Casas() {
+        assertThatThrownBy(() -> Posicao.de(Ativo.BITCOIN, "1", "500000.123456789"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("casas decimais");
+    }
+
+    @Test
+    void aceitaZerosSobrandoNoFinal() {
+        var posicao = Posicao.de(Ativo.BITCOIN, "1.0000000000", "500000");
+
+        assertThat(posicao.quantidade()).hasToString("1.00000000");
+    }
+
+    @Test
+    void recusaQuantidadeGrandeDemaisParaOBanco() {
+        // NUMERIC(28,8): no máximo 20 dígitos antes da vírgula
+        assertThatThrownBy(() -> Posicao.de(Ativo.BITCOIN, "100000000000000000000", "1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limite");
+    }
+
+    @Test
+    void aceitaOMaiorValorQueOBancoGuarda() {
+        var posicao = Posicao.de(Ativo.BITCOIN, "99999999999999999999.99999999", "1");
+
+        assertThat(posicao.quantidade()).hasToString("99999999999999999999.99999999");
+    }
 }
