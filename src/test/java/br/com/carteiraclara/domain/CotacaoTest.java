@@ -1,10 +1,10 @@
 package br.com.carteiraclara.domain;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 import java.math.BigDecimal;
 import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 
 class CotacaoTest {
@@ -46,5 +46,21 @@ class CotacaoTest {
         assertThatThrownBy(() -> new Cotacao(Ativo.BITCOIN, BigDecimal.ONE, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("hora");
+    }
+
+    
+    @Test
+    void recusaPrecoGrandeDemaisParaOBanco() {
+        // NUMERIC(28,8): no máximo 20 dígitos antes da vírgula
+        assertThatThrownBy(() -> new Cotacao(Ativo.BITCOIN, new BigDecimal("1E20"), HORA))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("limite");
+    }
+
+    @Test
+    void recusaPrecoMinusculoQueViraZeroAoArredondar() {
+        assertThatThrownBy(() -> new Cotacao(Ativo.BITCOIN, new BigDecimal("0.000000001"), HORA))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maior que zero");
     }
 }
