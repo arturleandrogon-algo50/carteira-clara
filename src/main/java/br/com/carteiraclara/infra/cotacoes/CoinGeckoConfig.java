@@ -36,7 +36,7 @@ class CoinGeckoConfig {
             @Value("${cotacoes.fonte:coingecko}") String fonte) {
         if ("mock".equalsIgnoreCase(fonte.trim())) {
             log.warn("Modo mock ativo: preços fictícios, NÃO são cotações reais.");
-            return new CotacoesFicticias();
+            return new CotacoesFicticias(Clock.systemUTC());
         }
         var http = RestClient.builder().baseUrl(urlBase);
         if (!chave.isBlank()) {
