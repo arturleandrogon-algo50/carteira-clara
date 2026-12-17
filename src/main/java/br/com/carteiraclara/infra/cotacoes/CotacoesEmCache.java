@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import br.com.carteiraclara.domain.Ativo;
+import br.com.carteiraclara.domain.Cotacao;
 import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 
 /**
@@ -26,10 +27,17 @@ class CotacoesEmCache implements ProvedorDeCotacoes {
     /** Um preço e o momento em que ele foi buscado na fonte. */
     private record PrecoGuardado(BigDecimal preco, Instant buscadoEm) {}
 
+    /**
+     * Uma cotação e o momento em que ela foi buscada na fonte. A validade conta
+     * desde a busca: a hora da cotação é a da CoinGecko e pode ser mais antiga.
+     */
+    private record CotacaoGuardada(Cotacao cotacao, Instant buscadaEm) {}
+
     private final ProvedorDeCotacoes fonte;
     private final Duration validade;
     private final Clock relogio;
     private final Map<String, PrecoGuardado> guardados = new ConcurrentHashMap<>();
+    private final Map<String, CotacaoGuardada> cotacoesGuardadas = new ConcurrentHashMap<>();
 
     CotacoesEmCache(ProvedorDeCotacoes fonte, Duration validade, Clock relogio) {
         this.fonte = fonte;
@@ -46,7 +54,7 @@ class CotacoesEmCache implements ProvedorDeCotacoes {
         // 1) o que já está guardado e ainda vale, sai do cache
         for (var ativo : ativos) {
             var guardado = guardados.get(ativo.simbolo());
-            if (guardado != null && aindaVale(guardado, agora)) {
+            if (guardado != null && aindaVale(guardado.buscadoEm(), agora)) {
                 precos.put(ativo.simbolo(), guardado.preco());
             } else {
                 faltando.add(ativo);
@@ -65,12 +73,43 @@ class CotacoesEmCache implements ProvedorDeCotacoes {
         return precos;
     }
 
+    @Override
+    public Map<String, Cotacao> cotacoesEmReais(Set<Ativo> ativos) {
+        var agora = relogio.instant();
+        var cotacoes = new HashMap<String, Cotacao>();
+        var faltando = new HashSet<Ativo>();
+
+        // os mesmos dois passos do precosEmReais, agora com a cotação completa
+        for (var ativo : ativos) {
+            var guardada = cotacoesGuardadas.get(ativo.simbolo());
+            if (guardada != null && aindaVale(guardada.buscadaEm(), agora)) {
+                cotacoes.put(ativo.simbolo(), guardada.cotacao());
+            } else {
+                faltando.add(ativo);
+            }
+        }
+
+        if (!faltando.isEmpty()) {
+            fonte.cotacoesEmReais(faltando).forEach((simbolo, cotacao) -> {
+                var vencedora = cotacoesGuardadas.merge(simbolo, new CotacaoGuardada(cotacao, agora),
+                        CotacoesEmCache::maisNova);
+                cotacoes.put(simbolo, vencedora.cotacao());
+            });
+        }
+        return cotacoes;
+    }
+
     /** Entre o preço já guardado e o que está chegando, fica o buscado por último. */
     private static PrecoGuardado maisNovo(PrecoGuardado guardado, PrecoGuardado chegando) {
         return chegando.buscadoEm().isBefore(guardado.buscadoEm()) ? guardado : chegando;
     }
-    
-    private boolean aindaVale(PrecoGuardado guardado, Instant agora) {
-        return agora.isBefore(guardado.buscadoEm().plus(validade));
+
+    /** A mesma regra para a cotação: fica a buscada por último. */
+    private static CotacaoGuardada maisNova(CotacaoGuardada guardada, CotacaoGuardada chegando) {
+        return chegando.buscadaEm().isBefore(guardada.buscadaEm()) ? guardada : chegando;
+    }
+
+    private boolean aindaVale(Instant buscadoEm, Instant agora) {
+        return agora.isBefore(buscadoEm.plus(validade));
     }
 }
