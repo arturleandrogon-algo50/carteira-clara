@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import br.com.carteiraclara.domain.Cotacao;
 import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
 import br.com.carteiraclara.domain.PosicaoRepositorio;
@@ -38,7 +39,7 @@ public class ConsultarCarteira {
 
     public ResumoCarteira executar() {
         var todas = posicoes.listarTodas();
-        var precos = buscarPrecos(todas);
+        var cotacoesAtuais = buscarCotacoes(todas);
 
         var itens = new ArrayList<ItemCarteira>();
         var ativosSemPreco = new ArrayList<String>();
@@ -52,13 +53,14 @@ public class ConsultarCarteira {
             var custo = posicao.custoTotal();
             custoTotal = custoTotal.somar(custo);
 
-            var preco = precos.get(simbolo);
-            if (preco == null) {
+            var cotacao = cotacoesAtuais.get(simbolo);
+            if (cotacao == null) {
                 ativosSemPreco.add(simbolo);
                 itens.add(new ItemCarteira(posicao, custo, Optional.empty()));
                 continue;
             }
 
+            var preco = cotacao.precoEmReais();
             var mercado = new ValorDeMercado(
                     posicao.valorAtual(preco),
                     posicao.lucroOuPrejuizo(preco),
@@ -77,13 +79,13 @@ public class ConsultarCarteira {
         return new ResumoCarteira(itens, custoTotal, mercadoTotal, ativosSemPreco);
     }
 
-    /** Pergunta os preços só dos ativos da carteira. Carteira vazia não gasta chamada. */
-    private Map<String, BigDecimal> buscarPrecos(List<Posicao> todas) {
+    /** Pergunta as cotações só dos ativos da carteira. Carteira vazia não gasta chamada. */
+    private Map<String, Cotacao> buscarCotacoes(List<Posicao> todas) {
         if (todas.isEmpty()) {
             return Map.of();
         }
         var ativos = todas.stream().map(Posicao::ativo).collect(Collectors.toSet());
-        return cotacoes.precosEmReais(ativos);
+        return cotacoes.cotacoesEmReais(ativos);
     }
 
     /** Mesma regra da Posicao: variação com 2 casas, vazia se o custo for zero. */

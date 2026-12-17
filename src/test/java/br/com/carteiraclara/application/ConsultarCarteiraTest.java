@@ -1,6 +1,7 @@
 package br.com.carteiraclara.application;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.com.carteiraclara.domain.Ativo;
+import br.com.carteiraclara.domain.Cotacao;
 import br.com.carteiraclara.domain.Dinheiro;
 import br.com.carteiraclara.domain.Posicao;
 import br.com.carteiraclara.domain.PosicaoRepositorio;
@@ -46,9 +48,9 @@ class ConsultarCarteiraTest {
     @Test
     void calculaTudoQuandoTodosOsPrecosVieram() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
-        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of(
-                "BTC", new BigDecimal("350000"),
-                "ETH", new BigDecimal("18000")));
+        when(cotacoes.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of(
+                "BTC", cotacao(Ativo.BITCOIN, "350000"),
+                "ETH", cotacao(Ativo.ETHEREUM, "18000")));
 
         var resumo = consultar.executar();
 
@@ -63,8 +65,8 @@ class ConsultarCarteiraTest {
     @Test
     void ativoSemPrecoFicaSemValoresDeMercadoEForaDoTotal() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
-        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM)))
-                .thenReturn(Map.of("BTC", new BigDecimal("350000")));
+        when(cotacoes.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM)))
+                .thenReturn(Map.of("BTC", cotacao(Ativo.BITCOIN, "350000")));
 
         var resumo = consultar.executar();
 
@@ -81,7 +83,7 @@ class ConsultarCarteiraTest {
     void seACoinGeckoFalharNinguemTemPrecoEOTotalFicaSemMercado() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC, ETH));
         // o provedor devolve vazio quando a CoinGecko está fora do ar ou no limite
-        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of());
+        when(cotacoes.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM))).thenReturn(Map.of());
 
         var resumo = consultar.executar();
 
@@ -93,8 +95,8 @@ class ConsultarCarteiraTest {
     @Test
     void pedePrecoSoDosAtivosQueEstaoNaCarteira() {
         when(posicoes.listarTodas()).thenReturn(List.of(BTC));
-        when(cotacoes.precosEmReais(Set.of(Ativo.BITCOIN)))
-                .thenReturn(Map.of("BTC", new BigDecimal("350000")));
+        when(cotacoes.cotacoesEmReais(Set.of(Ativo.BITCOIN)))
+                .thenReturn(Map.of("BTC", cotacao(Ativo.BITCOIN, "350000")));
 
         var resumo = consultar.executar();
 
@@ -119,13 +121,18 @@ class ConsultarCarteiraTest {
     void carteiraSoComMoedaGanhadaTemLucroMasNaoTemVariacao() {
         var ganhada = Posicao.de(Ativo.ETHEREUM, "1", "0");
         when(posicoes.listarTodas()).thenReturn(List.of(ganhada));
-        when(cotacoes.precosEmReais(Set.of(Ativo.ETHEREUM)))
-                .thenReturn(Map.of("ETH", new BigDecimal("12000")));
+        when(cotacoes.cotacoesEmReais(Set.of(Ativo.ETHEREUM)))
+                .thenReturn(Map.of("ETH", cotacao(Ativo.ETHEREUM, "12000")));
 
         var total = consultar.executar().mercado().orElseThrow();
 
         assertThat(total.lucroOuPrejuizo()).isEqualTo(Dinheiro.de("12000"));
         assertThat(total.variacaoPercentual()).isEmpty();
+    }
+
+    /** A hora não entra nas contas da carteira: aqui serve qualquer uma. */
+    private static Cotacao cotacao(Ativo ativo, String preco) {
+        return new Cotacao(ativo, new BigDecimal(preco), Instant.parse("2026-12-17T20:00:00Z"));
     }
 
     private static ValorDeMercado mercado(String valorAtual, String lucro, String variacao) {

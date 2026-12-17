@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +20,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import br.com.carteiraclara.domain.Ativo;
+import br.com.carteiraclara.domain.Cotacao;
 import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 
 /**
@@ -61,7 +64,8 @@ class PosicaoApiIntegracaoTest {
         assertThat(respostaPost.body()).contains("\"simbolo\":\"BTC\"", "\"nome\":\"Bitcoin\"");
 
         // 2) GET: a "CoinGecko" (dublê) diz que o BTC vale R$ 350.000
-        when(cotacoes.precosEmReais(any())).thenReturn(Map.of("BTC", new BigDecimal("350000")));
+        var btc = new Cotacao(Ativo.BITCOIN, new BigDecimal("350000"), Instant.parse("2026-12-17T20:00:00Z"));
+        when(cotacoes.cotacoesEmReais(any())).thenReturn(Map.of("BTC", btc));
 
         var get = HttpRequest.newBuilder(URI.create(url("/api/posicoes"))).GET().build();
         var respostaGet = http.send(get, HttpResponse.BodyHandlers.ofString());
