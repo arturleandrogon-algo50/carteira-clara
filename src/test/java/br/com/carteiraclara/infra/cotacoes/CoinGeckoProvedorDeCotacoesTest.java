@@ -112,4 +112,65 @@ class CoinGeckoProvedorDeCotacoesTest {
         assertThat(precos).isEmpty();
         coingecko.verify(); // nenhuma chamada era esperada, e nenhuma aconteceu
     }
+
+    
+    // ---- Preço com a hora (cotacoesEmReais) ----
+
+    private static final String URL_COM_HORA = URL_PRECOS + "&include_last_updated_at=true";
+
+    @Test
+    void trazOPrecoComAHoraInformadaPelaCoinGecko() {
+        // 1797534000 = 17/12/2026 às 19:00 UTC (16:00 em Brasília)
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":350000.5,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("BTC");
+        assertThat(cotacoes.get("BTC").ativo()).isEqualTo(Ativo.BITCOIN);
+        assertThat(cotacoes.get("BTC").precoEmReais()).isEqualByComparingTo("350000.5");
+        assertThat(cotacoes.get("BTC").cotadoEm()).isEqualTo("2026-12-17T19:00:00Z");
+        coingecko.verify();
+    }
+
+    @Test
+    void precoSemHoraFicaDeFora() {
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":350000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+
+    @Test
+    void precoQueACotacaoRecusaNaoDerrubaOsOutros() {
+        // 1e20 passa do limite do banco: a Cotacao recusa com erro
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":1e20,\"last_updated_at\":1797534000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+
+    @Test
+    void falhaDaCoinGeckoTambemDevolveVazioNasCotacoesComHora() {
+        coingecko.expect(requestTo(URL_COM_HORA)).andRespond(withServerError());
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).isEmpty();
+        coingecko.verify();
+    }
 }
