@@ -58,7 +58,7 @@ class CoinGeckoProvedorDeCotacoesTest {
         coingecko.verify();
     }
 
-        @Test
+    @Test
     void precoNegativoFicaDeForaSemDerrubarOsOutros() {
         coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
@@ -149,13 +149,43 @@ class CoinGeckoProvedorDeCotacoesTest {
         assertThat(cotacoes).containsOnlyKeys("ETH");
         coingecko.verify();
     }
-    
+
    @Test
     void horaZeroFicaDeForaSemDerrubarOsOutros() {
         // hora 0 seria 01/01/1970: a CoinGecko mandou uma hora inválida
         coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
                         "{\"bitcoin\":{\"brl\":350000,\"last_updated_at\":0},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+
+    @Test
+    void horaEmMilissegundosFicaDeFora() {
+        // a hora vem em segundos; em milissegundos viraria o ano 58931
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":350000,\"last_updated_at\":1797534000000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+
+    @Test
+    void horaAntigaDemaisFicaDeFora() {
+        // 1 segundo depois de 01/01/1970: passa de zero, mas não é uma hora real
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":350000,\"last_updated_at\":1},"
                                 + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
                         MediaType.APPLICATION_JSON));
 

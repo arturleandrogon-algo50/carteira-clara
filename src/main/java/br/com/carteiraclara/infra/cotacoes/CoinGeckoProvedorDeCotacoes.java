@@ -42,6 +42,10 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
     private static final ParameterizedTypeReference<Map<String, Map<String, BigDecimal>>> RESPOSTA =
             new ParameterizedTypeReference<>() {};
 
+    /** Faixa aceita para a hora, em segundos: de 01/01/2009 (ano em que o Bitcoin começou) até antes de 01/01/2100. */
+    private static final BigDecimal HORA_MINIMA = new BigDecimal("1230768000");
+    private static final BigDecimal HORA_MAXIMA = new BigDecimal("4102444800");
+   
     private final RestClient http;
 
     CoinGeckoProvedorDeCotacoes(RestClient http) {
@@ -82,11 +86,11 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
                 log.warn("A CoinGecko mandou o preço de {} sem a hora (ignorado)", ativo.simbolo());
                 return;
             }
-                        if (hora.signum() <= 0) {
+            if (hora.compareTo(HORA_MINIMA) < 0 || hora.compareTo(HORA_MAXIMA) >= 0) {
                 log.warn("Hora inválida da CoinGecko para {}: {} (ignorada)", ativo.simbolo(), hora);
                 return;
             }
-            
+
             try {
                 // a hora vem em segundos contados desde 01/01/1970 (UTC)
                 var cotadoEm = Instant.ofEpochSecond(hora.longValue());
