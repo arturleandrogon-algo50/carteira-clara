@@ -58,40 +58,42 @@ class CoinGeckoProvedorDeCotacoesTest {
         coingecko.verify();
     }
 
-    @Test
+        @Test
     void precoNegativoFicaDeForaSemDerrubarOsOutros() {
-        coingecko.expect(requestTo(URL_PRECOS))
+        coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
-                        "{\"bitcoin\":{\"brl\":-350000},\"ethereum\":{\"brl\":18000}}",
+                        "{\"bitcoin\":{\"brl\":-350000,\"last_updated_at\":1797534000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
                         MediaType.APPLICATION_JSON));
 
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
-        assertThat(precos).containsOnlyKeys("ETH");
+        assertThat(cotacoes).containsOnlyKeys("ETH");
         coingecko.verify();
     }
 
     @Test
     void precoZeroFicaDeFora() {
-        coingecko.expect(requestTo(URL_PRECOS))
+        coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
-                        "{\"bitcoin\":{\"brl\":0},\"ethereum\":{\"brl\":18000}}",
+                        "{\"bitcoin\":{\"brl\":0,\"last_updated_at\":1797534000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
                         MediaType.APPLICATION_JSON));
 
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
-        assertThat(precos).containsOnlyKeys("ETH");
+        assertThat(cotacoes).containsOnlyKeys("ETH");
         coingecko.verify();
     }
 
     @Test
     void limiteDeChamadasEstouradoDevolveVazioSemQuebrar() {
-        coingecko.expect(requestTo(URL_PRECOS))
+        coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
 
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
-        assertThat(precos).isEmpty();
+        assertThat(cotacoes).isEmpty();
         coingecko.verify();
     }
 
@@ -107,13 +109,12 @@ class CoinGeckoProvedorDeCotacoesTest {
 
     @Test
     void ativoQueACoinGeckoNaoConheceNemGeraChamada() {
-        var precos = provedor.precosEmReais(Set.of(Ativo.cripto("XYZ", "Xyz")));
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.cripto("XYZ", "Xyz")));
 
-        assertThat(precos).isEmpty();
+        assertThat(cotacoes).isEmpty();
         coingecko.verify(); // nenhuma chamada era esperada, e nenhuma aconteceu
     }
 
-    
     // ---- Preço com a hora (cotacoesEmReais) ----
 
     private static final String URL_COM_HORA = URL_PRECOS + "&include_last_updated_at=true";
@@ -140,6 +141,21 @@ class CoinGeckoProvedorDeCotacoesTest {
         coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
                         "{\"bitcoin\":{\"brl\":350000},"
+                                + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
+                        MediaType.APPLICATION_JSON));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).containsOnlyKeys("ETH");
+        coingecko.verify();
+    }
+    
+   @Test
+    void horaZeroFicaDeForaSemDerrubarOsOutros() {
+        // hora 0 seria 01/01/1970: a CoinGecko mandou uma hora inválida
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withSuccess(
+                        "{\"bitcoin\":{\"brl\":350000,\"last_updated_at\":0},"
                                 + "\"ethereum\":{\"brl\":18000,\"last_updated_at\":1797534000}}",
                         MediaType.APPLICATION_JSON));
 

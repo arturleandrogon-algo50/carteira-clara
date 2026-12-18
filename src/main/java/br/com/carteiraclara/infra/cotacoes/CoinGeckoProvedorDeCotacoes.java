@@ -82,6 +82,11 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
                 log.warn("A CoinGecko mandou o preço de {} sem a hora (ignorado)", ativo.simbolo());
                 return;
             }
+                        if (hora.signum() <= 0) {
+                log.warn("Hora inválida da CoinGecko para {}: {} (ignorada)", ativo.simbolo(), hora);
+                return;
+            }
+            
             try {
                 // a hora vem em segundos contados desde 01/01/1970 (UTC)
                 var cotadoEm = Instant.ofEpochSecond(hora.longValue());
