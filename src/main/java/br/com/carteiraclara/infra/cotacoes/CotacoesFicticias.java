@@ -33,18 +33,6 @@ class CotacoesFicticias implements ProvedorDeCotacoes {
     }
 
     @Override
-    public Map<String, BigDecimal> precosEmReais(Set<Ativo> ativos) {
-        var precos = new HashMap<String, BigDecimal>();
-        for (var ativo : ativos) {
-            var preco = PRECOS.get(ativo.simbolo());
-            if (preco != null) {
-                precos.put(ativo.simbolo(), preco);
-            }
-        }
-        return precos;
-    }
-
-    @Override
     public Map<String, Cotacao> cotacoesEmReais(Set<Ativo> ativos) {
         var agora = relogio.instant();
         var cotacoes = new HashMap<String, Cotacao>();

@@ -22,29 +22,6 @@ class CotacoesFicticiasTest {
     private final CotacoesFicticias mock = new CotacoesFicticias(Clock.fixed(AGORA, ZoneOffset.UTC));
 
     @Test
-    void devolvePrecosFixosDosAtivosDoCatalogo() {
-        var precos = mock.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(precos).isEqualTo(Map.of(
-                "BTC", new BigDecimal("310000"),
-                "ETH", new BigDecimal("9800")));
-    }
-
-    @Test
-    void devolveSoOsAtivosPedidos() {
-        var precos = mock.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).containsOnlyKeys("BTC");
-    }
-
-    @Test
-    void ativoSemPrecoFicticioFicaDeFora() {
-        var precos = mock.precosEmReais(Set.of(Ativo.cripto("XYZ", "Xyz")));
-
-        assertThat(precos).isEmpty();
-    }
-
-    @Test
     void devolveACotacaoComAHoraAtual() {
         var cotacoes = mock.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 

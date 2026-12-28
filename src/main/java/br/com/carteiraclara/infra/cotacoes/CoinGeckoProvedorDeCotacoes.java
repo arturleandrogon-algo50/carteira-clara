@@ -19,15 +19,15 @@ import br.com.carteiraclara.domain.Cotacao;
 import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 
 /**
- * Busca os preços atuais em reais na API da CoinGecko.
+ * Busca as cotações atuais em reais na API da CoinGecko.
  *
  * <p>Se a CoinGecko falhar (fora do ar, limite de chamadas, resposta
  * estranha), registra um aviso no log e devolve um mapa vazio: a carteira
  * continua funcionando, só que sem os valores de mercado.
  *
- * <p>Preço inválido (zero, negativo ou, nas cotações, sem hora ou grande
- * demais) é descartado com aviso no log: o ativo fica "sem preço", em vez de
- * derrubar a consulta da carteira inteira.
+ * <p>Cotação inválida (preço zero, negativo ou grande demais, sem hora ou com
+ * hora fora da faixa) é descartada com aviso no log: o ativo fica "sem preço",
+ * em vez de derrubar a consulta da carteira inteira.
  */
 public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
 
@@ -45,7 +45,7 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
     /** Faixa aceita para a hora, em segundos: de 01/01/2009 (ano em que o Bitcoin começou) até antes de 01/01/2100. */
     private static final BigDecimal HORA_MINIMA = new BigDecimal("1230768000");
     private static final BigDecimal HORA_MAXIMA = new BigDecimal("4102444800");
-   
+
     private final RestClient http;
 
     CoinGeckoProvedorDeCotacoes(RestClient http) {
@@ -53,29 +53,10 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
     }
 
     @Override
-    public Map<String, BigDecimal> precosEmReais(Set<Ativo> ativos) {
-        var ativoPorId = ativosPorId(ativos);
-        var precos = new HashMap<String, BigDecimal>();
-        buscar(ativoPorId, false).forEach((id, dados) -> {
-            var ativo = ativoPorId.get(id);
-            var preco = dados == null ? null : dados.get("brl");
-            if (ativo == null || preco == null) {
-                return;
-            }
-            if (preco.signum() <= 0) {
-                log.warn("Preço inválido da CoinGecko para {}: {} (ignorado)", ativo.simbolo(), preco);
-                return;
-            }
-            precos.put(ativo.simbolo(), preco);
-        });
-        return precos;
-    }
-
-    @Override
     public Map<String, Cotacao> cotacoesEmReais(Set<Ativo> ativos) {
         var ativoPorId = ativosPorId(ativos);
         var cotacoes = new HashMap<String, Cotacao>();
-        buscar(ativoPorId, true).forEach((id, dados) -> {
+        buscar(ativoPorId).forEach((id, dados) -> {
             var ativo = ativoPorId.get(id);
             var preco = dados == null ? null : dados.get("brl");
             if (ativo == null || preco == null) {
@@ -117,21 +98,17 @@ public class CoinGeckoProvedorDeCotacoes implements ProvedorDeCotacoes {
     }
 
     /** Faz a chamada. Sem ativos conhecidos, nem chama; se a CoinGecko falhar, devolve vazio. */
-    private Map<String, Map<String, BigDecimal>> buscar(Map<String, Ativo> ativoPorId, boolean comHora) {
+    private Map<String, Map<String, BigDecimal>> buscar(Map<String, Ativo> ativoPorId) {
         if (ativoPorId.isEmpty()) {
             return Map.of();
         }
         try {
             var resposta = http.get()
-                    .uri(uri -> {
-                        uri.path("/simple/price")
-                                .queryParam("ids", String.join(",", ativoPorId.keySet()))
-                                .queryParam("vs_currencies", "brl");
-                        if (comHora) {
-                            uri.queryParam("include_last_updated_at", "true");
-                        }
-                        return uri.build();
-                    })
+                    .uri(uri -> uri.path("/simple/price")
+                            .queryParam("ids", String.join(",", ativoPorId.keySet()))
+                            .queryParam("vs_currencies", "brl")
+                            .queryParam("include_last_updated_at", "true")
+                            .build())
                     .retrieve()
                     .body(RESPOSTA);
             return resposta == null ? Map.of() : resposta;

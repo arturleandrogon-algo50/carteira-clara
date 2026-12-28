@@ -21,6 +21,7 @@ class CoinGeckoProvedorDeCotacoesTest {
 
     private static final String URL_PRECOS =
             "https://coingecko.teste/simple/price?ids=bitcoin,ethereum&vs_currencies=brl";
+    private static final String URL_COM_HORA = URL_PRECOS + "&include_last_updated_at=true";
 
     private MockRestServiceServer coingecko;
     private CoinGeckoProvedorDeCotacoes provedor;
@@ -33,28 +34,19 @@ class CoinGeckoProvedorDeCotacoesTest {
     }
 
     @Test
-    void traduzOsIdsDaCoinGeckoParaOsNossosSimbolos() {
-        coingecko.expect(requestTo(URL_PRECOS))
+    void trazOPrecoComAHoraInformadaPelaCoinGecko() {
+        // 1797534000 = 17/12/2026 às 19:00 UTC (16:00 em Brasília)
+        coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
-                        "{\"bitcoin\":{\"brl\":350000.5},\"ethereum\":{\"brl\":18000}}",
+                        "{\"bitcoin\":{\"brl\":350000.5,\"last_updated_at\":1797534000}}",
                         MediaType.APPLICATION_JSON));
 
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
-        assertThat(precos).hasSize(2);
-        assertThat(precos.get("BTC")).isEqualByComparingTo("350000.5");
-        assertThat(precos.get("ETH")).isEqualByComparingTo("18000");
-        coingecko.verify();
-    }
-
-    @Test
-    void ativoQueVeioSemPrecoFicaDeFora() {
-        coingecko.expect(requestTo(URL_PRECOS))
-                .andRespond(withSuccess("{\"bitcoin\":{\"brl\":350000}}", MediaType.APPLICATION_JSON));
-
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(precos).containsOnlyKeys("BTC");
+        assertThat(cotacoes).containsOnlyKeys("BTC");
+        assertThat(cotacoes.get("BTC").ativo()).isEqualTo(Ativo.BITCOIN);
+        assertThat(cotacoes.get("BTC").precoEmReais()).isEqualByComparingTo("350000.5");
+        assertThat(cotacoes.get("BTC").cotadoEm()).isEqualTo("2026-12-17T19:00:00Z");
         coingecko.verify();
     }
 
@@ -87,56 +79,6 @@ class CoinGeckoProvedorDeCotacoesTest {
     }
 
     @Test
-    void limiteDeChamadasEstouradoDevolveVazioSemQuebrar() {
-        coingecko.expect(requestTo(URL_COM_HORA))
-                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
-
-        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(cotacoes).isEmpty();
-        coingecko.verify();
-    }
-
-    @Test
-    void coingeckoForaDoArDevolveVazioSemQuebrar() {
-        coingecko.expect(requestTo(URL_PRECOS)).andRespond(withServerError());
-
-        var precos = provedor.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(precos).isEmpty();
-        coingecko.verify();
-    }
-
-    @Test
-    void ativoQueACoinGeckoNaoConheceNemGeraChamada() {
-        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.cripto("XYZ", "Xyz")));
-
-        assertThat(cotacoes).isEmpty();
-        coingecko.verify(); // nenhuma chamada era esperada, e nenhuma aconteceu
-    }
-
-    // ---- Preço com a hora (cotacoesEmReais) ----
-
-    private static final String URL_COM_HORA = URL_PRECOS + "&include_last_updated_at=true";
-
-    @Test
-    void trazOPrecoComAHoraInformadaPelaCoinGecko() {
-        // 1797534000 = 17/12/2026 às 19:00 UTC (16:00 em Brasília)
-        coingecko.expect(requestTo(URL_COM_HORA))
-                .andRespond(withSuccess(
-                        "{\"bitcoin\":{\"brl\":350000.5,\"last_updated_at\":1797534000}}",
-                        MediaType.APPLICATION_JSON));
-
-        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(cotacoes).containsOnlyKeys("BTC");
-        assertThat(cotacoes.get("BTC").ativo()).isEqualTo(Ativo.BITCOIN);
-        assertThat(cotacoes.get("BTC").precoEmReais()).isEqualByComparingTo("350000.5");
-        assertThat(cotacoes.get("BTC").cotadoEm()).isEqualTo("2026-12-17T19:00:00Z");
-        coingecko.verify();
-    }
-
-    @Test
     void precoSemHoraFicaDeFora() {
         coingecko.expect(requestTo(URL_COM_HORA))
                 .andRespond(withSuccess(
@@ -150,7 +92,7 @@ class CoinGeckoProvedorDeCotacoesTest {
         coingecko.verify();
     }
 
-   @Test
+    @Test
     void horaZeroFicaDeForaSemDerrubarOsOutros() {
         // hora 0 seria 01/01/1970: a CoinGecko mandou uma hora inválida
         coingecko.expect(requestTo(URL_COM_HORA))
@@ -211,12 +153,31 @@ class CoinGeckoProvedorDeCotacoesTest {
     }
 
     @Test
-    void falhaDaCoinGeckoTambemDevolveVazioNasCotacoesComHora() {
+    void limiteDeChamadasEstouradoDevolveVazioSemQuebrar() {
+        coingecko.expect(requestTo(URL_COM_HORA))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
+
+        assertThat(cotacoes).isEmpty();
+        coingecko.verify();
+    }
+
+    @Test
+    void coingeckoForaDoArDevolveVazioSemQuebrar() {
         coingecko.expect(requestTo(URL_COM_HORA)).andRespond(withServerError());
 
         var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
 
         assertThat(cotacoes).isEmpty();
         coingecko.verify();
+    }
+
+    @Test
+    void ativoQueACoinGeckoNaoConheceNemGeraChamada() {
+        var cotacoes = provedor.cotacoesEmReais(Set.of(Ativo.cripto("XYZ", "Xyz")));
+
+        assertThat(cotacoes).isEmpty();
+        coingecko.verify(); // nenhuma chamada era esperada, e nenhuma aconteceu
     }
 }

@@ -28,7 +28,13 @@ import br.com.carteiraclara.domain.ProvedorDeCotacoes;
 @ExtendWith(MockitoExtension.class)
 class CotacoesEmCacheTest {
 
-    private static final Map<String, BigDecimal> BTC_350_MIL = Map.of("BTC", new BigDecimal("350000"));
+    /** A hora que a CoinGecko informou: 10 minutos antes do início do teste. */
+    private static final Instant HORA_DA_COTACAO = Instant.parse("2026-12-01T11:50:00Z");
+
+    private static final Cotacao BTC_ANTIGO = cotacao(Ativo.BITCOIN, "350000", HORA_DA_COTACAO);
+    private static final Cotacao BTC_NOVO =
+            cotacao(Ativo.BITCOIN, "360000", HORA_DA_COTACAO.plusSeconds(300));
+    private static final Cotacao ETH = cotacao(Ativo.ETHEREUM, "18000", HORA_DA_COTACAO);
 
     @Mock
     private ProvedorDeCotacoes fonte;
@@ -41,116 +47,6 @@ class CotacoesEmCacheTest {
     void preparar() {
         cache = new CotacoesEmCache(fonte, Duration.ofSeconds(60), relogio);
     }
-
-    @Test
-    void primeiraConsultaBuscaNaFonte() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN))).thenReturn(BTC_350_MIL);
-
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).isEqualTo(BTC_350_MIL);
-        verify(fonte, times(1)).precosEmReais(any());
-    }
-
-    @Test
-    void dentroDaValidadeDevolveOGuardadoSemChamarAFonte() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN))).thenReturn(BTC_350_MIL);
-
-        cache.precosEmReais(Set.of(Ativo.BITCOIN));
-        relogio.avancar(Duration.ofSeconds(30));
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).isEqualTo(BTC_350_MIL);
-        verify(fonte, times(1)).precosEmReais(any()); // continuou 1: a 2ª veio do cache
-    }
-
-    @Test
-    void depoisDaValidadeBuscaDeNovoNaFonte() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN)))
-                .thenReturn(BTC_350_MIL)
-                .thenReturn(Map.of("BTC", new BigDecimal("360000")));
-
-        cache.precosEmReais(Set.of(Ativo.BITCOIN));
-        relogio.avancar(Duration.ofSeconds(60));
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).isEqualTo(Map.of("BTC", new BigDecimal("360000")));
-        verify(fonte, times(2)).precosEmReais(any());
-    }
-
-    @Test
-    void soPedeAFonteOQueNaoEstaGuardado() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN))).thenReturn(BTC_350_MIL);
-        when(fonte.precosEmReais(Set.of(Ativo.ETHEREUM)))
-                .thenReturn(Map.of("ETH", new BigDecimal("18000")));
-
-        cache.precosEmReais(Set.of(Ativo.BITCOIN));
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN, Ativo.ETHEREUM));
-
-        assertThat(precos).isEqualTo(Map.of(
-                "BTC", new BigDecimal("350000"),
-                "ETH", new BigDecimal("18000")));
-        verify(fonte).precosEmReais(Set.of(Ativo.ETHEREUM)); // o BTC não foi pedido de novo
-    }
-
-    @Test
-    void falhaDaFonteNaoFicaGuardada() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN)))
-                .thenReturn(Map.of())       // 1ª vez: CoinGecko falhou
-                .thenReturn(BTC_350_MIL);   // 2ª vez: voltou
-
-        var primeira = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-        var segunda = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(primeira).isEmpty();
-        assertThat(segunda).isEqualTo(BTC_350_MIL);
-        verify(fonte, times(2)).precosEmReais(any());
-    }
-
-    @Test
-    void precoVencidoNaoEUsadoQuandoAFonteFalha() {
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN)))
-                .thenReturn(BTC_350_MIL)
-                .thenReturn(Map.of()); // depois de vencer, a CoinGecko falhou
-
-        cache.precosEmReais(Set.of(Ativo.BITCOIN));
-        relogio.avancar(Duration.ofSeconds(61));
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).isEmpty(); // fica "sem preço", não mostra preço velho
-    }
-
-    @Test
-    void respostaAntigaNaoSobrescreveANova() {
-        // C-05: duas consultas ao mesmo tempo.
-        // A consulta A pede o preço e a CoinGecko demora. Enquanto isso,
-        // a consulta B pede de novo, recebe um preço mais novo e guarda.
-        // Só depois chega a resposta atrasada da A, com o preço antigo.
-        when(fonte.precosEmReais(Set.of(Ativo.BITCOIN)))
-                .thenAnswer(chamadaDaA -> {
-                    relogio.avancar(Duration.ofSeconds(1));
-                    cache.precosEmReais(Set.of(Ativo.BITCOIN)); // consulta B, no meio da A
-                    return BTC_350_MIL;                          // resposta atrasada da A
-                })
-                .thenReturn(Map.of("BTC", new BigDecimal("360000"))); // resposta da B
-
-        var respostaDaA = cache.precosEmReais(Set.of(Ativo.BITCOIN)); // consulta A
-        relogio.avancar(Duration.ofSeconds(1));
-        var precos = cache.precosEmReais(Set.of(Ativo.BITCOIN));
-
-        assertThat(precos).isEqualTo(Map.of("BTC", new BigDecimal("360000")));
-        assertThat(respostaDaA).isEqualTo(Map.of("BTC", new BigDecimal("360000"))); // a A também devolve o novo
-    }
-
-    // ---- Preço com a hora (cotacoesEmReais) ----
-
-    /** A hora que a CoinGecko informou: 10 minutos antes do início do teste. */
-    private static final Instant HORA_DA_COTACAO = Instant.parse("2026-12-01T11:50:00Z");
-
-    private static final Cotacao BTC_ANTIGO = cotacao(Ativo.BITCOIN, "350000", HORA_DA_COTACAO);
-    private static final Cotacao BTC_NOVO =
-            cotacao(Ativo.BITCOIN, "360000", HORA_DA_COTACAO.plusSeconds(300));
-    private static final Cotacao ETH = cotacao(Ativo.ETHEREUM, "18000", HORA_DA_COTACAO);
 
     @Test
     void aValidadeContaDesdeABuscaENaoDesdeAHoraDaCotacao() {
@@ -209,7 +105,10 @@ class CotacoesEmCacheTest {
 
     @Test
     void cotacaoAtrasadaNaoSobrescreveANova() {
-        // o mesmo caso do C-05: a resposta da consulta A chega depois da resposta da B
+        // C-05: duas consultas ao mesmo tempo.
+        // A consulta A pede a cotação e a CoinGecko demora. Enquanto isso,
+        // a consulta B pede de novo, recebe uma mais nova e guarda.
+        // Só depois chega a resposta atrasada da A, com a cotação antiga.
         when(fonte.cotacoesEmReais(Set.of(Ativo.BITCOIN)))
                 .thenAnswer(chamadaDaA -> {
                     relogio.avancar(Duration.ofSeconds(1));
@@ -223,6 +122,7 @@ class CotacoesEmCacheTest {
 
         assertThat(respostaDaA).isEqualTo(Map.of("BTC", BTC_NOVO));
         assertThat(depois).isEqualTo(Map.of("BTC", BTC_NOVO));
+        verify(fonte, times(2)).cotacoesEmReais(any()); // só A e B; a última veio do cache
     }
 
     private static Cotacao cotacao(Ativo ativo, String preco, Instant hora) {
